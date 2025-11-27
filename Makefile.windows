@@ -1,0 +1,84 @@
+# Makefile for MIDI Monitor (Windows)
+# Uses WinMM API (native Windows MIDI interface, built-in)
+# Requires MinGW or MSYS2
+
+CC = g++
+CFLAGS = -Wall -Wextra -O2 -std=c++11
+LIBS = -lwinmm
+TARGET = mm.exe
+SOURCE = midi_monitor_windows.cpp
+PACKAGE_NAME = MIDIMonitor
+VERSION = 1.0.0
+INSTALL_DIR = C:\Program Files\MIDI Monitor
+
+# Default target
+all: $(TARGET)
+
+# Build the program
+$(TARGET): $(SOURCE)
+	$(CC) $(CFLAGS) -o $(TARGET) $(SOURCE) $(LIBS)
+
+# Clean build artifacts
+clean:
+	rm -f $(TARGET)
+	rm -rf build installer
+
+# Run the program with default settings
+run: $(TARGET)
+	./$(TARGET)
+
+# Run with CC filter
+run-cc: $(TARGET)
+	./$(TARGET) -c
+
+# List available MIDI ports
+list: $(TARGET)
+	./$(TARGET) -l
+
+# Show help
+help: $(TARGET)
+	./$(TARGET) -h
+
+# Create NSIS installer script
+installer: $(TARGET)
+	@echo "Creating NSIS installer script..."
+	@mkdir -p build
+	@cp $(TARGET) build/
+	@echo "; NSIS Installer Script" > build/installer.nsi
+	@echo "!define PRODUCT_NAME \"$(PACKAGE_NAME)\"" >> build/installer.nsi
+	@echo "!define PRODUCT_VERSION \"$(VERSION)\"" >> build/installer.nsi
+	@echo "!define PRODUCT_PUBLISHER \"Hutchinson Creative\"" >> build/installer.nsi
+	@echo "" >> build/installer.nsi
+	@echo "Name \"$${PRODUCT_NAME}\"" >> build/installer.nsi
+	@echo "OutFile \"$(PACKAGE_NAME)_$(VERSION)_installer.exe\"" >> build/installer.nsi
+	@echo "InstallDir \"$${PROGRAMFILES}\\\$${PRODUCT_NAME}\"" >> build/installer.nsi
+	@echo "RequestExecutionLevel admin" >> build/installer.nsi
+	@echo "" >> build/installer.nsi
+	@echo "Section \"MainSection\" SEC01" >> build/installer.nsi
+	@echo "  SetOutPath \"$$INSTDIR\"" >> build/installer.nsi
+	@echo "  File \"$(TARGET)\"" >> build/installer.nsi
+	@echo "  CreateShortCut \"$$SMPROGRAMS\\$${PRODUCT_NAME}.lnk\" \"$$INSTDIR\\$(TARGET)\"" >> build/installer.nsi
+	@echo "SectionEnd" >> build/installer.nsi
+	@echo "" >> build/installer.nsi
+	@echo "Section -Post" >> build/installer.nsi
+	@echo "  WriteUninstaller \"$$INSTDIR\\uninstall.exe\"" >> build/installer.nsi
+	@echo "  WriteRegStr HKLM \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$${PRODUCT_NAME}\" \"DisplayName\" \"$$${PRODUCT_NAME}\"" >> build/installer.nsi
+	@echo "  WriteRegStr HKLM \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$${PRODUCT_NAME}\" \"UninstallString\" \"$$INSTDIR\\uninstall.exe\"" >> build/installer.nsi
+	@echo "SectionEnd" >> build/installer.nsi
+	@echo "" >> build/installer.nsi
+	@echo "Section Uninstall" >> build/installer.nsi
+	@echo "  Delete \"$$INSTDIR\\$(TARGET)\"" >> build/installer.nsi
+	@echo "  Delete \"$$INSTDIR\\uninstall.exe\"" >> build/installer.nsi
+	@echo "  Delete \"$$SMPROGRAMS\\$${PRODUCT_NAME}.lnk\"" >> build/installer.nsi
+	@echo "  RMDir \"$$INSTDIR\"" >> build/installer.nsi
+	@echo "  DeleteRegKey HKLM \"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\$${PRODUCT_NAME}\"" >> build/installer.nsi
+	@echo "SectionEnd" >> build/installer.nsi
+	@echo "" >> build/installer.nsi
+	@echo "NSIS installer script created: build/installer.nsi" >> build/installer.nsi
+	@echo "To build the installer, run: makensis build/installer.nsi"
+	@echo "Note: Requires NSIS (Nullsoft Scriptable Install System) to be installed"
+
+# Phony targets
+.PHONY: all clean run run-cc list help installer
+
+

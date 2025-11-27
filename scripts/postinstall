@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# Postinstall script for MIDI Monitor installer
+# The binary is already installed by pkgbuild, this script just ensures permissions
+
+INSTALL_DIR="/usr/local/bin"
+BINARY_NAME="mm"
+BINARY_PATH="$INSTALL_DIR/$BINARY_NAME"
+
+# Ensure the binary has correct permissions
+if [ -f "$BINARY_PATH" ]; then
+    chmod 755 "$BINARY_PATH"
+    echo "Installed $BINARY_NAME to $INSTALL_DIR"
+else
+    echo "Error: Binary not found at $BINARY_PATH"
+    exit 1
+fi
+
+exit 0
+

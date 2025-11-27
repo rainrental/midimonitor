@@ -1,0 +1,108 @@
+# Makefile for MIDI Monitor (Linux/Raspberry Pi)
+# Uses ALSA (native Linux MIDI interface, typically pre-installed)
+
+CC = g++
+CFLAGS = -Wall -Wextra -O2 -std=c++11
+LIBS = -lasound -lpthread
+TARGET = mm
+SOURCE = midi_monitor_linux.cpp
+PACKAGE_NAME = midimonitor
+VERSION = 1.0.0
+INSTALL_DIR = /usr/local/bin
+PREFIX = /usr/local
+
+# Default target
+all: $(TARGET)
+
+# Build the program
+$(TARGET): $(SOURCE)
+	$(CC) $(CFLAGS) -o $(TARGET) $(SOURCE) $(LIBS)
+
+# Clean build artifacts
+clean:
+	rm -f $(TARGET)
+	rm -rf build debian rpm
+
+# Check if ALSA is available
+check-deps:
+	@echo "Checking for ALSA..."
+	@if pkg-config --exists alsa; then \
+		echo "ALSA is available"; \
+	else \
+		echo "Warning: ALSA may not be installed. Install with:"; \
+		echo "  Ubuntu/Debian: sudo apt-get install libasound2-dev"; \
+		echo "  Fedora/RHEL: sudo dnf install alsa-lib-devel"; \
+		echo "  Arch: sudo pacman -S alsa-lib"; \
+	fi
+
+# Run the program with default settings
+run: $(TARGET)
+	./$(TARGET)
+
+# Run with CC filter
+run-cc: $(TARGET)
+	./$(TARGET) -c
+
+# List available MIDI ports
+list: $(TARGET)
+	./$(TARGET) -l
+
+# Show help
+help: $(TARGET)
+	./$(TARGET) -h
+
+# Install to system
+install: $(TARGET)
+	install -d $(DESTDIR)$(INSTALL_DIR)
+	install -m 755 $(TARGET) $(DESTDIR)$(INSTALL_DIR)/$(TARGET)
+
+# Uninstall from system
+uninstall:
+	rm -f $(DESTDIR)$(INSTALL_DIR)/$(TARGET)
+
+# Create Debian package
+deb: $(TARGET)
+	@echo "Creating Debian package..."
+	@mkdir -p build/deb/DEBIAN
+	@mkdir -p build/deb$(INSTALL_DIR)
+	@cp $(TARGET) build/deb$(INSTALL_DIR)/
+	@chmod 755 build/deb$(INSTALL_DIR)/$(TARGET)
+	@echo "Package: $(PACKAGE_NAME)" > build/deb/DEBIAN/control
+	@echo "Version: $(VERSION)" >> build/deb/DEBIAN/control
+	@echo "Section: sound" >> build/deb/DEBIAN/control
+	@echo "Priority: optional" >> build/deb/DEBIAN/control
+	@echo "Architecture: $$(dpkg --print-architecture)" >> build/deb/DEBIAN/control
+	@echo "Maintainer: Hutchinson Creative" >> build/deb/DEBIAN/control
+	@echo "Description: MIDI Monitor - Monitor MIDI input from USB MIDI devices" >> build/deb/DEBIAN/control
+	@echo " No external dependencies - uses native ALSA MIDI interface." >> build/deb/DEBIAN/control
+	@dpkg-deb --build build/deb $(PACKAGE_NAME)_$(VERSION)_$$(dpkg --print-architecture).deb
+	@echo "Debian package created: $(PACKAGE_NAME)_$(VERSION)_$$(dpkg --print-architecture).deb"
+	@rm -rf build/deb
+
+# Create RPM package
+rpm: $(TARGET)
+	@echo "Creating RPM package..."
+	@mkdir -p build/rpm/BUILD build/rpm/RPMS build/rpm/SOURCES build/rpm/SPECS build/rpm/SRPMS
+	@mkdir -p build/rpm/BUILDROOT/$(PACKAGE_NAME)-$(VERSION)$(INSTALL_DIR)
+	@cp $(TARGET) build/rpm/BUILDROOT/$(PACKAGE_NAME)-$(VERSION)$(INSTALL_DIR)/
+	@chmod 755 build/rpm/BUILDROOT/$(PACKAGE_NAME)-$(VERSION)$(INSTALL_DIR)/$(TARGET)
+	@echo "Name: $(PACKAGE_NAME)" > build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "Version: $(VERSION)" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "Release: 1%{?dist}" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "Summary: MIDI Monitor - Monitor MIDI input from USB MIDI devices" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "License: Proprietary" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "BuildArch: $$(uname -m)" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "%description" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "MIDI Monitor - Monitor MIDI input from USB MIDI devices" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "No external dependencies - uses native ALSA MIDI interface." >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "%files" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "$(INSTALL_DIR)/$(TARGET)" >> build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@rpmbuild --define "_topdir $$(pwd)/build/rpm" -bb build/rpm/SPECS/$(PACKAGE_NAME).spec
+	@echo "RPM package created in build/rpm/RPMS/"
+
+# Phony targets
+.PHONY: all clean check-deps run run-cc list help install uninstall deb rpm
+
+

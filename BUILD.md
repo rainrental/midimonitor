@@ -85,7 +85,7 @@ make -f Makefile.windows
 build_windows.bat
 
 # Or manually
-g++ -Wall -Wextra -O2 -std=c++11 -o mm.exe midi_monitor_windows.cpp -lwinmm
+g++ -Wall -Wextra -O2 -std=c++11 -o midime.exe midi_monitor_windows.cpp -lwinmm
 ```
 
 ### Build with Visual Studio
@@ -117,7 +117,7 @@ On a Linux machine, you can cross-compile for Raspberry Pi:
 sudo apt-get install gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf
 
 # Build
-arm-linux-gnueabihf-g++ -Wall -Wextra -O2 -std=c++11 -o mm midi_monitor_linux.cpp -lasound -lpthread
+arm-linux-gnueabihf-g++ -Wall -Wextra -O2 -std=c++11 -o midime midi_monitor_linux.cpp -lasound -lpthread
 ```
 
 ### Windows to Linux (WSL)

@@ -262,25 +262,39 @@ int main(int argc, char *argv[]) {
         return 0;
     }
     
-    // Check available ports
+    // Check available ports and poll if none available
     int numDevices = midiInGetNumDevs();
-    if (numDevices == 0) {
-        printf("No MIDI input ports available.\n");
-        return 1;
+    while (numDevices == 0 && running) {
+        printf("No MIDI input ports available. Waiting for device... (Press Ctrl+C to quit)\n");
+        Sleep(2000); // Wait 2 seconds before checking again
+        numDevices = midiInGetNumDevs();
     }
     
-    // Validate port number
-    if (port < 0 || port >= numDevices) {
-        printf("Error: Port %d is not available. Available ports: 0-%d\n", 
+    if (!running) {
+        timeEndPeriod(1);
+        return 0;
+    }
+    
+    // Validate port number and poll if not available
+    while ((port < 0 || port >= numDevices) && running) {
+        printf("Port %d is not available. Available ports: 0-%d\n", 
                port, numDevices - 1);
         list_ports();
-        return 1;
+        printf("Waiting for port %d to become available... (Press Ctrl+C to quit)\n", port);
+        Sleep(2000); // Wait 2 seconds before checking again
+        numDevices = midiInGetNumDevs();
+    }
+    
+    if (!running) {
+        timeEndPeriod(1);
+        return 0;
     }
     
     // Get device capabilities
     result = midiInGetDevCaps(port, &caps, sizeof(caps));
     if (result != MMSYSERR_NOERROR) {
         printf("Error: Cannot get device capabilities (error %d)\n", result);
+        timeEndPeriod(1);
         return 1;
     }
     
@@ -288,6 +302,7 @@ int main(int argc, char *argv[]) {
     result = midiInOpen(&hMidiIn, port, (DWORD_PTR)MidiInProc, 0, CALLBACK_FUNCTION);
     if (result != MMSYSERR_NOERROR) {
         printf("Error: Cannot open MIDI input device (error %d)\n", result);
+        timeEndPeriod(1);
         return 1;
     }
     
@@ -296,6 +311,7 @@ int main(int argc, char *argv[]) {
     if (result != MMSYSERR_NOERROR) {
         printf("Error: Cannot start MIDI input (error %d)\n", result);
         midiInClose(hMidiIn);
+        timeEndPeriod(1);
         return 1;
     }
     
@@ -324,6 +340,7 @@ int main(int argc, char *argv[]) {
     }
     timeEndPeriod(1);
     
+    printf("\nHutchinson Creative, 2025\n");
     return 0;
 }
 

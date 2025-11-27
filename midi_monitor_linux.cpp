@@ -260,50 +260,85 @@ int main(int argc, char *argv[]) {
     
     port_in = port_in_local;
     
-    // Enumerate and connect to the specified port
+    // Enumerate and connect to the specified port, polling if not available
     snd_seq_client_info_t *cinfo;
     snd_seq_port_info_t *pinfo;
     snd_seq_client_info_alloca(&cinfo);
     snd_seq_port_info_alloca(&pinfo);
     
-    snd_seq_client_info_set_client(cinfo, -1);
-    int current_port = 0;
-    snd_seq_addr_t source_addr;
     bool found = false;
-    
-    while (snd_seq_query_next_client(seq_handle, cinfo) >= 0) {
-        int client_id = snd_seq_client_info_get_client(cinfo);
-        snd_seq_port_info_set_client(pinfo, client_id);
-        snd_seq_port_info_set_port(pinfo, -1);
+    while (!found && running) {
+        snd_seq_client_info_set_client(cinfo, -1);
+        int current_port = 0;
+        snd_seq_addr_t source_addr;
         
-        while (snd_seq_query_next_port(seq_handle, pinfo) >= 0) {
-            unsigned int caps = snd_seq_port_info_get_capability(pinfo);
-            if (caps & SND_SEQ_PORT_CAP_READ && caps & SND_SEQ_PORT_CAP_SUBS_READ) {
-                if (current_port == port) {
-                    source_addr = *snd_seq_port_info_get_addr(pinfo);
-                    if (snd_seq_connect_from(seq_handle, port_in, source_addr.client, source_addr.port) < 0) {
-                        printf("Error: Cannot connect to MIDI port %d\n", port);
-                        snd_seq_close(seq_handle);
-                        return 1;
-                    }
-                    found = true;
-                    const char *client_name = snd_seq_client_info_get_name(cinfo);
-                    const char *port_name = snd_seq_port_info_get_name(pinfo);
-                    printf("Hutchinson Creative 2025\n");
-                    printf("Opened MIDI input port %d: %s:%s\n", port, client_name, port_name);
-                    break;
+        // Count available ports first
+        int available_ports = 0;
+        while (snd_seq_query_next_client(seq_handle, cinfo) >= 0) {
+            int client_id = snd_seq_client_info_get_client(cinfo);
+            snd_seq_port_info_set_client(pinfo, client_id);
+            snd_seq_port_info_set_port(pinfo, -1);
+            
+            while (snd_seq_query_next_port(seq_handle, pinfo) >= 0) {
+                unsigned int caps = snd_seq_port_info_get_capability(pinfo);
+                if (caps & SND_SEQ_PORT_CAP_READ && caps & SND_SEQ_PORT_CAP_SUBS_READ) {
+                    available_ports++;
                 }
-                current_port++;
             }
         }
-        if (found) break;
+        
+        if (available_ports == 0) {
+            printf("No MIDI input ports available. Waiting for device... (Press Ctrl+C to quit)\n");
+            usleep(2000000); // Wait 2 seconds before checking again
+            continue;
+        }
+        
+        if (port < 0 || port >= available_ports) {
+            printf("Port %d is not available. Available ports: 0-%d\n", port, available_ports - 1);
+            list_ports();
+            printf("Waiting for port %d to become available... (Press Ctrl+C to quit)\n", port);
+            usleep(2000000); // Wait 2 seconds before checking again
+            continue;
+        }
+        
+        // Try to find and connect to the specified port
+        snd_seq_client_info_set_client(cinfo, -1);
+        current_port = 0;
+        while (snd_seq_query_next_client(seq_handle, cinfo) >= 0) {
+            int client_id = snd_seq_client_info_get_client(cinfo);
+            snd_seq_port_info_set_client(pinfo, client_id);
+            snd_seq_port_info_set_port(pinfo, -1);
+            
+            while (snd_seq_query_next_port(seq_handle, pinfo) >= 0) {
+                unsigned int caps = snd_seq_port_info_get_capability(pinfo);
+                if (caps & SND_SEQ_PORT_CAP_READ && caps & SND_SEQ_PORT_CAP_SUBS_READ) {
+                    if (current_port == port) {
+                        source_addr = *snd_seq_port_info_get_addr(pinfo);
+                        if (snd_seq_connect_from(seq_handle, port_in, source_addr.client, source_addr.port) < 0) {
+                            printf("Error: Cannot connect to MIDI port %d\n", port);
+                            usleep(2000000);
+                            break;
+                        }
+                        found = true;
+                        const char *client_name = snd_seq_client_info_get_name(cinfo);
+                        const char *port_name = snd_seq_port_info_get_name(pinfo);
+                        printf("Hutchinson Creative 2025\n");
+                        printf("Opened MIDI input port %d: %s:%s\n", port, client_name, port_name);
+                        break;
+                    }
+                    current_port++;
+                }
+            }
+            if (found) break;
+        }
     }
     
-    if (!found) {
-        printf("Error: Port %d is not available\n", port);
-        list_ports();
+    if (!running) {
+        if (port_in >= 0) {
+            snd_seq_delete_simple_port(seq_handle, port_in);
+        }
         snd_seq_close(seq_handle);
-        return 1;
+        return 0;
     }
     printf("\nListening for MIDI messages...\n");
     if (cc_only) {
@@ -396,6 +431,7 @@ int main(int argc, char *argv[]) {
         snd_seq_close(seq_handle);
     }
     
+    printf("\nHutchinson Creative, 2025\n");
     return 0;
 }
 

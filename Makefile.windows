@@ -5,7 +5,7 @@
 CC = g++
 CFLAGS = -Wall -Wextra -O2 -std=c++11
 LIBS = -lwinmm
-TARGET = mm.exe
+TARGET = midime.exe
 SOURCE = midi_monitor_windows.cpp
 PACKAGE_NAME = MIDIMonitor
 VERSION = 1.0.0
@@ -58,6 +58,7 @@ installer: $(TARGET)
 	@echo "  SetOutPath \"$$INSTDIR\"" >> build/installer.nsi
 	@echo "  File \"$(TARGET)\"" >> build/installer.nsi
 	@echo "  CreateShortCut \"$$SMPROGRAMS\\$${PRODUCT_NAME}.lnk\" \"$$INSTDIR\\$(TARGET)\"" >> build/installer.nsi
+	@echo "  WriteRegStr HKLM \"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\midime.exe\" \"\" \"$$INSTDIR\\$(TARGET)\"" >> build/installer.nsi
 	@echo "SectionEnd" >> build/installer.nsi
 	@echo "" >> build/installer.nsi
 	@echo "Section -Post" >> build/installer.nsi

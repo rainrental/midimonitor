@@ -245,21 +245,32 @@ int main(int argc, char *argv[]) {
         return 0;
     }
     
-    // Check available ports
+    // Check available ports and poll if none available
     ItemCount sourceCount = MIDIGetNumberOfSources();
-    if (sourceCount == 0) {
-        printf("No MIDI input ports available.\n");
+    while (sourceCount == 0 && running) {
+        printf("No MIDI input ports available. Waiting for device... (Press Ctrl+C to quit)\n");
+        usleep(2000000); // Wait 2 seconds before checking again
+        sourceCount = MIDIGetNumberOfSources();
+    }
+    
+    if (!running) {
         MIDIClientDispose(midiClient);
-        return 1;
+        return 0;
     }
     
     // Validate port number
-    if (port < 0 || (ItemCount)port >= sourceCount) {
-        printf("Error: Port %d is not available. Available ports: 0-%lu\n", 
+    while ((port < 0 || (ItemCount)port >= sourceCount) && running) {
+        printf("Port %d is not available. Available ports: 0-%lu\n", 
                port, (unsigned long)(sourceCount - 1));
         list_ports();
+        printf("Waiting for port %d to become available... (Press Ctrl+C to quit)\n", port);
+        usleep(2000000); // Wait 2 seconds before checking again
+        sourceCount = MIDIGetNumberOfSources();
+    }
+    
+    if (!running) {
         MIDIClientDispose(midiClient);
-        return 1;
+        return 0;
     }
     
     // Get the source endpoint
@@ -321,5 +332,6 @@ int main(int argc, char *argv[]) {
         MIDIClientDispose(midiClient);
     }
     
+    printf("\nHutchinson Creative, 2025\n");
     return 0;
 }
